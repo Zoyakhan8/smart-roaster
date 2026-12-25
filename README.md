@@ -248,12 +248,176 @@ The project uses a React frontend and an Express backend. Exact local scripts an
 10. Publish the month and demonstrate that edits are rejected.
 11. Unpublish the month and demonstrate that editing is available again.
 12. Change an employee's availability and show how affected assignments are identified while manual assignments are preserved.
+## Technical Discussion: Design Decisions and Trade-offs
 
+The following answers explain the reasoning behind the system and are intended to support a technical walkthrough. They describe the current design; where a capability is not implemented, it is identified as a possible improvement rather than presented as an existing feature.
+
+### 1. How did you model employees, brands, processes, pods, and their relationships?
+
+I modelled the system using relational tables in PostgreSQL because the data has clear relationships and needs consistency.
+
+- **Employees** store employee details, their pod, and active status.
+- **Pods** group employees. A pod can also reference an employee as its pod lead.
+- **Brands** represent the clients or business accounts being supported.
+- **Processes** represent the types of work performed, such as Customer Support, Retention, or NDR.
+- **Brand-process combinations** connect a brand to a process and store the minimum staffing requirement for that combination.
+- **Employee assignments/eligibility** connect employees to the brand-process combinations they are qualified to work on.
+- **Employee weekly offs** and **employee availability** store recurring days off and date-specific unavailability.
+- **Roster entries** store the actual employee, date, brand-process combination, and roster status for each scheduled assignment.
+
+This separates master data from scheduling data. For example, an employee's eligibility is not the same as an actual roster assignment: eligibility says what work the employee can do, while a roster entry says what work the employee has been assigned on a particular date.
+
+The relationships are enforced with foreign keys and uniqueness constraints where appropriate. This reduces orphan records and prevents duplicate combinations such as an employee having the same weekly-off day recorded more than once.
+
+### 2. How does your system generate a roster and determine whether it satisfies the required constraints?
+
+The backend first builds daily requirements for the selected month using the configured operating rules and calendar exceptions. Each requirement identifies a date, a brand-process combination, and the number of employees required.
+
+For each date and requirement, the scheduler builds a candidate list. A candidate must be active, eligible for that process, available on that date, and not on a weekly off. The scheduler also prevents one employee from being assigned to multiple processes on the same date.
+
+The allocator handles the more constrained requirements first, using the number of available candidates relative to the remaining staffing requirement as a flexibility measure. It then explores allocation alternatives recursively and evaluates the resulting allocation.
+
+The objective is to fulfil as many complete process staffing requirements as possible, and then maximize the total number of assignments among solutions with the same number of fulfilled requirements.
+
+After generation, the roster and conflict records make unfulfilled requirements visible. A roster is not considered fully covered merely because a generation request succeeded: the actual assignments must meet the required staffing counts and respect the applicable employee and operating constraints.
+
+### 3. How did you handle the difference between single-resource brands and brands with multiple employees?
+
+I did not create separate scheduling logic for single-resource and multi-resource brands. I represented the difference through the minimum staffing requirement on each brand-process combination.
+
+- If a brand-process combination needs one employee, its minimum staffing value is `1`.
+- If it needs multiple employees, the value is the required number, such as `2` or more.
+
+The same requirement-building and allocation logic handles both cases. This avoids maintaining two different scheduling paths and makes the system configurable when staffing needs change.
+
+The requirement is attached to the brand-process combination rather than only to the brand, because one brand may need one employee for one process and several employees for another.
+
+### 4. What happens when an employee manages all processes for a brand but is unavailable on a required working day?
+
+Eligibility alone does not make an employee assignable. The scheduler also checks date-specific availability and weekly offs.
+
+If the employee is unavailable, they are excluded from the candidate list for that date. The system then looks for other eligible employees who are available and not already assigned elsewhere that day.
+
+If no valid replacement exists, the required staffing cannot be fulfilled. The system should surface a coverage gap or insufficient-staffing conflict for the manager to review; it should not silently assign the unavailable employee.
+
+This is especially important when one employee is the only eligible person across several processes. The system must not assume that the employee can cover multiple simultaneous requirements. The same-day assignment restriction prevents double-booking, and unresolved requirements remain visible.
+
+### 5. How does your system handle conflicting requirements or insufficient staffing?
+
+The scheduler checks constraints before making assignments. These include employee active status, process eligibility, weekly offs, date-specific availability, duplicate same-day assignments, operating rules, and minimum staffing.
+
+The allocator prioritizes requirements with fewer available choices, then explores alternatives rather than committing to the first candidate. If the available workforce still cannot satisfy the requirements, the system records unresolved coverage problems instead of inventing an invalid assignment.
+
+Managers can review conflicts and make permitted manual changes. Manual assignments are validated too: the system checks eligibility, availability, weekly offs, duplicate assignments, operating requirements, staffing limits, and whether the month is published.
+
+A manual assignment is treated as a manager-controlled decision during later generation/revalidation. The system preserves it rather than silently replacing it. If a changed availability record makes a manual assignment problematic, that issue should be surfaced for human review.
+
+### 6. Which parts of the process did you automate, and which did you leave under human control? Why?
+
+**Automated:**
+
+- Building daily requirements from operating rules and calendar exceptions.
+- Finding eligible and available employees.
+- Checking weekly offs and date-specific availability.
+- Preventing duplicate same-day assignments.
+- Allocating employees to requirements.
+- Identifying coverage gaps and scheduling conflicts.
+- Validating manual assignment and reassignment requests.
+- Enforcing the published-month edit lock.
+
+**Kept under human control:**
+
+- Creating and maintaining brands, processes, employees, and staffing requirements.
+- Defining employee eligibility and availability information.
+- Reviewing conflicts that cannot be resolved automatically.
+- Choosing manual assignments or reassignment decisions.
+- Deciding when a roster is ready to publish and when to unpublish it.
+
+I automated repetitive constraint checking and allocation, but kept operational decisions with managers. The algorithm can identify a feasible allocation based on the data and rules it has been given; it cannot reliably decide every business trade-off or know whether a manager's exception is appropriate. Keeping review and publication under human control also reduces the risk of an automatically generated roster being treated as final without inspection.
+
+### 7. If the company doubled its team and brand count, what would you change about your solution?
+
+I would first measure generation time and database query performance with a larger, representative dataset rather than assume that doubling the data automatically requires a complete redesign.
+
+Potential changes include:
+
+1. **Optimize candidate generation:** Fetch and index the data needed for a scheduling run efficiently, and avoid repeating the same database queries for every requirement.
+2. **Add database indexes:** Review query plans and add indexes for frequently filtered or joined columns, such as dates, employee IDs, brand-process IDs, and eligibility relationships.
+3. **Improve search pruning:** If the recursive search becomes expensive, add explicit upper-bound calculations and branch pruning, or evaluate a dedicated constraint-programming/optimization solver.
+4. **Run generation as a background job:** For larger monthly schedules, use a job queue and expose progress and completion status rather than making a long-running HTTP request.
+5. **Add observability:** Record generation duration, candidate counts, explored search states, unresolved requirements, and failure reasons.
+6. **Strengthen concurrency control:** Prevent two managers from generating or editing the same monthly roster simultaneously, using transactions and suitable locking/version checks.
+7. **Add load and regression tests:** Test larger datasets and difficult cases, including highly constrained employees and many overlapping requirements.
+
+The goal would be to improve the bottlenecks demonstrated by measurements while retaining the existing relational model where it remains suitable.
+
+### 8. If you had one additional week to work on this, what would you improve first?
+
+My first priority would be stronger automated tests and scheduling observability, followed by explicit search pruning if performance measurements show that the recursive allocator needs it.
+
+I would add test cases for:
+
+- A requirement with exactly enough eligible employees.
+- A requirement with no eligible employees.
+- One employee eligible for several processes on the same date.
+- An employee becoming unavailable after a draft roster has been generated.
+- A manual assignment that must remain preserved during revalidation.
+- Multiple requirements competing for the same limited pool of employees.
+- Published-month edits being rejected through every write endpoint.
+
+I would also add an audit trail for manual changes, conflict resolution, publishing, and unpublishing. That would make it easier to understand who changed a roster and why.
+
+I would choose these improvements before adding more dashboard features because scheduling correctness, traceability, and predictable behaviour are the core responsibilities of this application.
+
+### How to describe the allocation algorithm accurately
+
+The implementation uses **flexibility-first requirement ordering with recursive allocation search**. The flexibility heuristic is a best-first-style ordering strategy: requirements with fewer choices are considered earlier. The recursive search considers alternative allocation choices and keeps the best result according to the objective described above.
 ## Project Structure
 
 The project is divided into a React client and an Express server. The server contains the API routes, controllers, database models/schema, and scheduling logic. The client contains the pages and components for management, roster views, and publication.
 
-Update this section with the exact directory tree from the final repository if a reviewer needs file-level navigation.
+smart-roaster/
+│
+├── client/
+│   ├── eslint.config.js
+│   ├── index.html
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── README.md
+│   ├── vite.config.js
+│   │
+│   ├── public/
+│   │
+│   └── src/
+│       ├── App.css
+│       ├── App.jsx
+│       ├── index.css
+│       ├── main.jsx
+│       │
+│       ├── assets/
+│       ├── components/
+│       ├── layouts/
+│       ├── pages/
+│       └── services/
+│
+└── server/
+    ├── drizzle.config.js
+    ├── package-lock.json
+    ├── package.json
+    │
+    ├── drizzle/
+    │
+    └── src/
+        ├── server.js
+        │
+        ├── config/
+        ├── controller/
+        ├── middleware/
+        ├── model/
+        ├── routes/
+        ├── scripts/
+        ├── services/
+        └── utils/
 
 ## Future Improvements
 
