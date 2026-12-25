@@ -1,10 +1,10 @@
 import { and, eq, gte, lte } from "drizzle-orm";
-import { db } from "../config/db";
-import { rosterEntries } from "../model/rosterSchema";
-import { employees, pods } from "../model/employeeSchema";
-import { brandProcesses } from "../model/brandProcessSchema";
-import { brands, processes } from "../model/brandSchema";
-import { rosterConflict } from "../model/rosterSchema";
+import { db } from "../config/db.js";
+import { rosterEntries } from "../model/rosterSchema.ts";
+import { employees, pods } from "../model/employeeSchema.ts";
+import { brandProcesses } from "../model/brandProcessSchema.ts";
+import { brands, processes } from "../model/brandSchema.ts";
+import { rosterConflict } from "../model/rosterSchema.ts";
 export const getRoster = async (req, res) => {
     try {
         const {

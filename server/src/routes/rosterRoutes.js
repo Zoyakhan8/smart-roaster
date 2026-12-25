@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { allocateEmp } from "../controller/rosterScheduling";
-import { allocateMonthlyRoster } from "../controller/rosterScheduling";
-import { getConflicts, getRoster } from "../controller/retriveal";
-import { createManualAssignment, getManualOptions, reassignEmployee } from "../controller/manaualRoster";
-import { getMonthStatus, publishMonthlyRoster, unpublishMonthlyRoster } from "../controller/rosterPublication";
+import { allocateEmp } from "../controller/rosterScheduling.js";
+import { allocateMonthlyRoster } from "../controller/rosterScheduling.js";
+import { getConflicts, getRoster } from "../controller/retriveal.js";
+import { createManualAssignment, getManualOptions, reassignEmployee } from "../controller/manaualRoster.js";
+import { getMonthStatus, publishMonthlyRoster, unpublishMonthlyRoster } from "../controller/rosterPublication.js";
 export const rosterRoutes = Router();
 rosterRoutes.get("/dashboard", getRoster);
 rosterRoutes.get("/conflicts", getConflicts);

@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import { generateMonthlyRoster } from "./monthlyRoster";
-import { getAvailableEmployee, getOperatingRequirements } from "./rosterGeneration";
-import { saveMonthlyRoster } from "./saveRoster";
-import { monthlyRosters } from "../model/monthyRosterSchema";
-import { db } from "../config/db";
+import { generateMonthlyRoster } from "./monthlyRoster.js";
+import { getAvailableEmployee, getOperatingRequirements } from "./rosterGeneration.js";
+import { saveMonthlyRoster } from "./saveRoster.js";
+import { monthlyRosters } from "../model/monthyRosterSchema.ts";
+import { db } from "../config/db.js";
 // PHASE 1: Prepare scheduling data
 export const prepareScheduling = async (
     requirements,

@@ -1,14 +1,14 @@
 import { and, eq, ne, or } from "drizzle-orm";
-import { db } from "../config/db";
-import { rosterEntries } from "../model/rosterSchema";
-import { employees, employeeAvailability, employeeWeeklyOffs } from "../model/employeeSchema";
-import { employeeAssign } from "../model/brandProcessSchema";
-import { brandProcesses } from "../model/brandProcessSchema";
-import { operatingRules } from "../model/operatingSchema";
-import { calendarExceptions } from "../model/calendarSchema";
-import { rosterConflict } from "../model/rosterSchema";
-import { ensureMonthDraft } from "../utils/rosterMonth";
-import { brands, processes } from "../model/brandSchema";
+import { db } from "../config/db.js";
+import { rosterEntries } from "../model/rosterSchema.ts";
+import { employees, employeeAvailability, employeeWeeklyOffs } from "../model/employeeSchema.ts";
+import { employeeAssign } from "../model/brandProcessSchema.ts";
+import { brandProcesses } from "../model/brandProcessSchema.ts";
+import { operatingRules } from "../model/operatingSchema.ts";
+import { calendarExceptions } from "../model/calendarSchema.ts";
+import { rosterConflict } from "../model/rosterSchema.ts";
+import { ensureMonthDraft } from "../utils/rosterMonth.js";
+import { brands, processes } from "../model/brandSchema.ts";
 export const reassignEmployee = async (req, res) => {
     try {
         const entryId = Number(req.params.entryId);

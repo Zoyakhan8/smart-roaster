@@ -1,17 +1,17 @@
 import { eq, desc } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { db } from "../config/db";
+import { db } from "../config/db.js";
 
 import {
     employees,
     pods,
     employeeWeeklyOffs,
     employeeAvailability,
-} from "../model/employeeSchema";
+} from "../model/employeeSchema.ts";
 
-import { employeeAssign, brandProcesses } from "../model/brandProcessSchema";
-import { brands, processes } from "../model/brandSchema";
-import { rosterEntries } from "../model/rosterSchema";
+import { employeeAssign, brandProcesses } from "../model/brandProcessSchema.ts";
+import { brands, processes } from "../model/brandSchema.ts";
+import { rosterEntries } from "../model/rosterSchema.ts";
 
 const podLead = alias(employees, "pod_lead");
 

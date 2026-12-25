@@ -1,17 +1,17 @@
 import { and, eq, gte, lte } from "drizzle-orm";
-import { db } from "../config/db";
-import { brandProcesses } from "../model/brandProcessSchema";
-import { brands, processes } from "../model/brandSchema";
-import { employees } from "../model/employeeSchema";
-import { rosterEntries } from "../model/rosterSchema";
-import { calendarExceptions } from "../model/calendarSchema";
-import { operatingRules } from "../model/operatingSchema";
-import { generateMonthly } from "./rosterGeneration";
+import { db } from "../config/db.js";
+import { brandProcesses } from "../model/brandProcessSchema.ts";
+import { brands, processes } from "../model/brandSchema.ts";
+import { employees } from "../model/employeeSchema.ts";
+import { rosterEntries } from "../model/rosterSchema.ts";
+import { calendarExceptions } from "../model/calendarSchema.ts";
+import { operatingRules } from "../model/operatingSchema.ts";
+import { generateMonthly } from "./rosterGeneration.js";
 import {
     prepareScheduling,
     findBestAllocation
-} from "./rosterScheduling";
-import { buildDailyRequirements } from "./buildRoster";
+} from "./rosterScheduling.js";
+import { buildDailyRequirements } from "./buildRoster.js";
 
 export const generateMonthlyRoster = async (year, month) => {
     const { dates, firstDay, lastDay } =

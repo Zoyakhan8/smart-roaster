@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import { db } from "../config/db";
-import { monthlyRosters } from "../model/rosterSchema";
+import { db } from "../config/db.js";
+import { monthlyRosters } from "../model/rosterSchema.ts";
 
 export const ensureDraftMonth = async (year, month, executor = db) => {
     await executor

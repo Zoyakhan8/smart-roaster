@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import { db } from "../config/db";
-import { brands, processes } from "../model/brandSchema";
-import { brandProcesses } from "../model/brandProcessSchema";
+import { db } from "../config/db.js";
+import { brands, processes } from "../model/brandSchema.ts";
+import { brandProcesses } from "../model/brandProcessSchema.ts";
 
 export const getProcesses = async (req, res) => {
     try {

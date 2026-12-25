@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { brandRoutes } from "./brandRoutes";
-import { rosterRoutes } from "./rosterRoutes";
-import { processRoutes } from "./processRoutes";
-import { employeeRoutes } from "./employeeRoutes";
+import { brandRoutes } from "./brandRoutes.js";
+import { rosterRoutes } from "./rosterRoutes.js";
+import { processRoutes } from "./processRoutes.js";
+import { employeeRoutes } from "./employeeRoutes.js";
 const indexRoutes=Router();
 indexRoutes.use("/roster",rosterRoutes)
 indexRoutes.use("/brands", brandRoutes);

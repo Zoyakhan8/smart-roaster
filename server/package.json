@@ -21,6 +21,6 @@
     "generate": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",
     "dev": "bun --env-file=.env --watch ./src/server.js",
-    "start": "node src/server.js"
+    "start": "tsx src/server.js"
   }
 }

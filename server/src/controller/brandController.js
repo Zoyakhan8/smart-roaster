@@ -1,6 +1,6 @@
 import { eq, desc } from "drizzle-orm";
-import { db } from "../config/db";
-import { brands } from "../model/brandSchema";
+import { db } from "../config/db.js";
+import { brands } from "../model/brandSchema.ts";
 
 export const getBrands = async (req, res) => {
     try {

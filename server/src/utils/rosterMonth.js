@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { monthlyRosters } from "../model/monthyRosterSchema";
+import { monthlyRosters } from "../model/monthyRosterSchema.ts";
 
 export const ensureMonthDraft = async (tx, date) => {
     const [year, month] = date.split("-").map(Number);

@@ -1,10 +1,10 @@
 import { and, eq, gte, lte, inArray } from "drizzle-orm";
-import { db } from "../config/db";
-import { brandProcesses, employeeAssign } from "../model/brandProcessSchema";
-import { brands, processes } from "../model/brandSchema";
-import { calendarExceptions } from "../model/calendarSchema";
-import { operatingRules } from "../model/operatingSchema";
-import { employeeAvailability, employees, employeeWeeklyOffs } from "../model/employeeSchema";
+import { db } from "../config/db.js";
+import { brandProcesses, employeeAssign } from "../model/brandProcessSchema.ts";
+import { brands, processes } from "../model/brandSchema.ts";
+import { calendarExceptions } from "../model/calendarSchema.ts";
+import { operatingRules } from "../model/operatingSchema.ts";
+import { employeeAvailability, employees, employeeWeeklyOffs } from "../model/employeeSchema.ts";
 
 export const generateMonthly = (year, month) => {
     const numericYear = Number(year);

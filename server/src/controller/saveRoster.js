@@ -1,12 +1,12 @@
 
 import { and, eq, gte, lte } from "drizzle-orm";
 
-import { db } from "../config/db";
+import { db } from "../config/db.js";
 import {
     rosterEntries,
     rosterConflict
-} from "../model/rosterSchema";
-import { monthlyRosters } from "../model/monthyRosterSchema";
+} from "../model/rosterSchema.ts";
+import { monthlyRosters } from "../model/monthyRosterSchema.ts";
 
 export const saveMonthlyRoster = async (
     monthlyRoster,

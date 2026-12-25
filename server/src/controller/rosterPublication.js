@@ -1,13 +1,13 @@
 
 import { and, eq, gte, lte, inArray } from "drizzle-orm";
 
-import { db } from "../config/db";
-import {  rosterEntries } from "../model/rosterSchema";
-import { brandProcesses } from "../model/brandProcessSchema";
-import { brands, processes } from "../model/brandSchema";
-import { operatingRules } from "../model/operatingSchema";
-import { calendarExceptions } from "../model/calendarSchema";
-import { monthlyRosters } from "../model/monthyRosterSchema";
+import { db } from "../config/db.js";
+import {  rosterEntries } from "../model/rosterSchema.ts";
+import { brandProcesses } from "../model/brandProcessSchema.ts";
+import { brands, processes } from "../model/brandSchema.ts";
+import { operatingRules } from "../model/operatingSchema.ts";
+import { calendarExceptions } from "../model/calendarSchema.ts";
+import { monthlyRosters } from "../model/monthyRosterSchema.ts";
 
 const weekdays = [
     "sunday",
