@@ -28,7 +28,7 @@ export const rosterEntries = pgTable("roster_entries", {
     brandProcessId: integer("brand_process_id")
     .references(() => brandProcesses.id, { onDelete: "restrict" })
     .notNull(),
-    date: date().notNull(),
+    date: date("date", { mode: "string" }).notNull(),
     status: rosterEntriesEnum("status")
         .notNull()
         .default("scheduled"),
@@ -36,7 +36,6 @@ export const rosterEntries = pgTable("roster_entries", {
 (table) => [
   unique().on(
     table.employeeId,
-    table.brandProcessId,
     table.date
   ),
 ])

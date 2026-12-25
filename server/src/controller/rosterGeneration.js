@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, ne } from "drizzle-orm";
+import { and, eq, gte, lte, inArray } from "drizzle-orm";
 import { db } from "../config/db";
 import { brandProcesses, employeeAssign } from "../model/brandProcessSchema";
 import { brands, processes } from "../model/brandSchema";
@@ -62,18 +62,12 @@ export const getMonthlyRequirements = async (req, res) => {
             isOperating: operatingRules.isOperating,
             minimumStaff: operatingRules.minimumStaff
         })
-            .from(operatingRules)
-            .innerJoin(
-                brandProcesses,
+            .from(brandProcesses)
+            .innerJoin(brands, eq(brands.id, brandProcesses.brandId))
+            .innerJoin(processes, eq(processes.id, brandProcesses.processId))
+            .leftJoin(
+                operatingRules,
                 eq(operatingRules.brandProcessId, brandProcesses.id)
-            )
-            .innerJoin(
-                brands,
-                eq(brands.id, brandProcesses.brandId)
-            )
-            .innerJoin(
-                processes,
-                eq(processes.id, brandProcesses.processId)
             );
 
         console.log("3. Rules fetched:", rules.length);
@@ -121,7 +115,8 @@ export const getAvailableEmployee = async (brandProcessesId, date) => {
             6: "saturday",
         };
 
-        const dayOfWeek = weekConversion[date.getDay()];
+        let convertedDate = new Date(date).getDay();
+        const dayOfWeek = weekConversion[convertedDate];
         const eligibleEmployee = await db.select({
             brandProcessId: employeeAssign.brandProcessId,
             employeeId: employees.id,
@@ -212,43 +207,33 @@ export const getOperatingRequirements = async (date) => {
         5: "friday",
         6: "saturday",
     };
-    const dayOfWeek = weekConversion[date.getDay()];
-    const operates = [];
-    const findOperates = await db.select({
+    let convertedDate = new Date(date).getDay();
+    const dayOfWeek = weekConversion[convertedDate];
+    const operates = await db.select({
         brandProcessId: operatingRules.brandProcessId,
+        brand: brands.name,
+        process: processes.name,
         minimumStaff: operatingRules.minimumStaff,
     })
         .from(operatingRules)
+        .innerJoin(
+            brandProcesses,
+            eq(operatingRules.brandProcessId, brandProcesses.id)
+        )
+        .innerJoin(
+            brands,
+            eq(brands.id, brandProcesses.brandId)
+        )
+        .innerJoin(
+            processes,
+            eq(processes.id, brandProcesses.processId)
+        )
         .where(
             and(
                 eq(operatingRules.isOperating, true),
                 eq(operatingRules.dayOfWeek, dayOfWeek)
             )
-        )
-    for (const brandp of findOperates) {
-        const brandProcess = await db.select({
-            brandProcessesId: brandProcesses.id,
-            brands: brands.name,
-            process: processes.name,
-            minimumStaff: brandp.minimumStaff
-        }).from(brandProcesses)
-            .innerJoin(
-                brands,
-                eq(brands.id, brandProcesses.brandId)
-            )
-            .innerJoin(
-                processes,
-                eq(processes.id, brandProcesses.processId)
-            )
-            .where(
-                eq(brandp.id, brandProcesses.id)
-            )
-        operates.push({
-            brandProcessesId: brandProcess.id,
-            brands: brandProcess.name,
-            process: brandProcess.name,
-            minimumStaff: brandProcess.minimumStaff
-        })
-    }
-    return operates
-}
+        );
+
+    return operates;
+};
