@@ -15,6 +15,20 @@
       "when": 1798039884719,
       "tag": "0001_big_firebird",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798209576181,
+      "tag": "0002_warm_spitfire",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798212388723,
+      "tag": "0003_fancy_rick_jones",
+      "breakpoints": true
     }
   ]
 }

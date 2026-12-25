@@ -1,27 +1,22 @@
 import { and, eq, gte, lte } from "drizzle-orm";
-
 import { db } from "../config/db";
 import { brandProcesses } from "../model/brandProcessSchema";
 import { brands, processes } from "../model/brandSchema";
+import { employees } from "../model/employeeSchema";
+import { rosterEntries } from "../model/rosterSchema";
 import { calendarExceptions } from "../model/calendarSchema";
 import { operatingRules } from "../model/operatingSchema";
-
-import {
-    generateMonthly,
-} from "./rosterGeneration";
+import { generateMonthly } from "./rosterGeneration";
 import {
     prepareScheduling,
     findBestAllocation
 } from "./rosterScheduling";
 import { buildDailyRequirements } from "./buildRoster";
 
-
 export const generateMonthlyRoster = async (year, month) => {
-
     const { dates, firstDay, lastDay } =
         generateMonthly(year, month);
 
-    // 1. Fetch all brand-process operating rules
     const rules = await db.select({
         brandProcessId: brandProcesses.id,
         brand: brands.name,
@@ -39,7 +34,6 @@ export const generateMonthlyRoster = async (year, month) => {
             eq(operatingRules.brandProcessId, brandProcesses.id)
         );
 
-    // 2. Fetch exceptions for this month
     const exceptions = await db.select()
         .from(calendarExceptions)
         .where(
@@ -49,27 +43,44 @@ export const generateMonthlyRoster = async (year, month) => {
             )
         );
 
-    // 3. Resolve requirements for every date
     const dailyRequirements = buildDailyRequirements(
         dates,
         rules,
         exceptions
     );
 
-    // 4. Allocate employees for each date
     const monthlyRoster = [];
 
     for (const day of dailyRequirements) {
 
+        // Load existing manual assignments for this date.
+        const manualAssignments = await db.select({
+            employeeId: rosterEntries.employeeId,
+            brandProcessId: rosterEntries.brandProcessId,
+            employeeName: employees.name
+        })
+            .from(rosterEntries)
+            .innerJoin(
+                employees,
+                eq(rosterEntries.employeeId, employees.id)
+            )
+            .where(
+                and(
+                    eq(rosterEntries.date, day.date),
+                    eq(rosterEntries.status, "scheduled"),
+                    eq(rosterEntries.origin, "manual")
+                )
+            );
+
         const schedulingData = await prepareScheduling(
             day.requirements,
-            day.date
+            day.date,
+            manualAssignments
         );
 
         const allocation = findBestAllocation(schedulingData);
 
-        const finalRoster = allocation.map((process) => {
-
+        const finalRoster = allocation.map(process => {
             const assignedCount =
                 process.assignedEmployees.length;
 

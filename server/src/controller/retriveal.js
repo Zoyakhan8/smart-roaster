@@ -58,9 +58,8 @@ export const getRoster = async (req, res) => {
             [podId, employees.podId],
             [brandId, brandProcesses.brandId],
             [processId, brandProcesses.processId],
-            [status, rosterEntries.status]
+            [status, rosterEntries.status],
         ];
-
         for (const [value, column] of optionalFilters) {
             if (value !== undefined) {
                 if (value === "") {
@@ -88,6 +87,7 @@ export const getRoster = async (req, res) => {
                 conditions.push(eq(column, parsedValue));
             }
         }
+
 
         const roster = await db.select({
             rosterEntryId: rosterEntries.id,
@@ -132,6 +132,7 @@ export const getRoster = async (req, res) => {
             .where(and(...conditions))
             .orderBy(rosterEntries.date);
 
+
         return res.status(200).json({
             success: true,
             count: roster.length,
@@ -149,10 +150,12 @@ export const getRoster = async (req, res) => {
 
     } catch (error) {
         console.error("Get roster error:", error);
+        console.error("Error message:", error.message);
+        console.error("Error stack:", error.stack);
 
         return res.status(500).json({
             success: false,
-            message: "Failed to fetch roster"
+            message: error.message
         });
     }
 };

@@ -1,34 +1,45 @@
-import { and, gte, lte } from "drizzle-orm";
+
+import { and, eq, gte, lte } from "drizzle-orm";
+
 import { db } from "../config/db";
 import {
     rosterEntries,
     rosterConflict
 } from "../model/rosterSchema";
+import { monthlyRosters } from "../model/monthyRosterSchema";
 
-export const saveMonthlyRoster = async (monthlyRoster) => {
-
+export const saveMonthlyRoster = async (
+    monthlyRoster,
+    year,
+    month
+) => {
     const rosterRecords = [];
     const conflictRecords = [];
 
+    const lastDay = new Date(year, month, 0).getDate();
+
+    const firstDate =
+        `${year}-${String(month).padStart(2, "0")}-01`;
+
+    const lastDate =
+        `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+
     for (const day of monthlyRoster) {
-
         for (const process of day.assignments) {
-
-            // Prepare employee assignments
-            process.assignedEmployees.forEach((employee) => {
+            for (const employee of process.assignedEmployees) {
                 rosterRecords.push({
                     employeeId: employee.employeeId,
                     brandProcessId: process.brandProcessId,
                     date: day.date,
-                    status: "scheduled"
+                    status: "scheduled",
+                    origin: "generated"
                 });
-            });
+            }
 
-            // Prepare conflict if staffing requirement is not fulfilled
             if (process.staffingGap > 0) {
-
                 const conflictType =
-                    process.eligibleEmployees.length < process.minimumStaff
+                    process.eligibleEmployees.length <
+                    process.minimumStaff
                         ? "insufficient_staff"
                         : "coverage_gap";
 
@@ -41,13 +52,64 @@ export const saveMonthlyRoster = async (monthlyRoster) => {
                         `assigned ${process.assignedCount}, ` +
                         `shortage ${process.staffingGap}.`,
                     date: day.date,
-                    status: "open"
+                    status: "open",
+                    origin: "generated"
                 });
             }
         }
     }
 
     await db.transaction(async (tx) => {
+        // Ensure a monthly roster record exists.
+        await tx.insert(monthlyRosters)
+            .values({
+                year,
+                month,
+                status: "draft"
+            })
+            .onConflictDoNothing();
+
+        // Lock the month row so publishing and regeneration
+        // cannot proceed concurrently without coordination.
+        const [monthRecord] = await tx
+            .select()
+            .from(monthlyRosters)
+            .where(
+                and(
+                    eq(monthlyRosters.year, year),
+                    eq(monthlyRosters.month, month)
+                )
+            )
+            .for("update")
+            .limit(1);
+
+        if (monthRecord?.status === "published") {
+            const error = new Error(
+                "This month's roster is published. Unpublish it before regenerating."
+            );
+            error.code = "ROSTER_MONTH_PUBLISHED";
+            throw error;
+        }
+
+        // Delete only generated scheduled assignments.
+        await tx.delete(rosterEntries).where(
+            and(
+                gte(rosterEntries.date, firstDate),
+                lte(rosterEntries.date, lastDate),
+                eq(rosterEntries.origin, "generated"),
+                eq(rosterEntries.status, "scheduled")
+            )
+        );
+
+        // Delete only generated open conflicts.
+        await tx.delete(rosterConflict).where(
+            and(
+                gte(rosterConflict.date, firstDate),
+                lte(rosterConflict.date, lastDate),
+                eq(rosterConflict.origin, "generated"),
+                eq(rosterConflict.status, "open")
+            )
+        );
 
         if (rosterRecords.length > 0) {
             await tx.insert(rosterEntries).values(rosterRecords);
@@ -56,7 +118,6 @@ export const saveMonthlyRoster = async (monthlyRoster) => {
         if (conflictRecords.length > 0) {
             await tx.insert(rosterConflict).values(conflictRecords);
         }
-
     });
 
     return {

@@ -32,6 +32,7 @@ export const rosterEntries = pgTable("roster_entries", {
     status: rosterEntriesEnum("status")
         .notNull()
         .default("scheduled"),
+    origin: text("origin").notNull().default("generated"),
 },
 (table) => [
   unique().on(
@@ -51,6 +52,6 @@ export const rosterConflict = pgTable("roster_conflict", {
         .notNull()
         .default("open"),
     employeeId: integer("employee_id")
-    .references(() => employees.id, { onDelete: "restrict" })
-    
+    .references(() => employees.id, { onDelete: "restrict" }),
+    origin: text("origin").notNull().default("generated"),
 })

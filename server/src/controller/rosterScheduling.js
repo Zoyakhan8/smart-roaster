@@ -1,14 +1,60 @@
-
+import { and, eq } from "drizzle-orm";
 import { generateMonthlyRoster } from "./monthlyRoster";
 import { getAvailableEmployee, getOperatingRequirements } from "./rosterGeneration";
 import { saveMonthlyRoster } from "./saveRoster";
+import { monthlyRosters } from "../model/monthyRosterSchema";
+import { db } from "../config/db";
 // PHASE 1: Prepare scheduling data
-export const prepareScheduling = async (requirements, date) => {
-    const schedulingData = await Promise.all(
+export const prepareScheduling = async (
+    requirements,
+    date,
+    manualAssignments = []
+) => {
+    const occupiedEmployeeIds = new Set(
+        manualAssignments.map(item => item.employeeId)
+    );
+
+    return Promise.all(
         requirements.map(async (requirement) => {
             const eligibleEmployees = await getAvailableEmployee(
                 requirement.brandProcessId,
                 date
+            );
+
+            const fixedAssignments = manualAssignments.filter(
+                item =>
+                    item.brandProcessId === requirement.brandProcessId
+            );
+
+            // Keep fixed employees even if their availability changed
+            // after the manager manually assigned them.
+            const assignedEmployees = fixedAssignments.map(fixed => {
+                return (
+                    eligibleEmployees.find(
+                        employee =>
+                            employee.employeeId === fixed.employeeId
+                    ) || {
+                        employeeId: fixed.employeeId,
+                        employeeName: fixed.employeeName
+                    }
+                );
+            });
+
+            const fixedIds = new Set(
+                assignedEmployees.map(employee => employee.employeeId)
+            );
+
+            // Employees already manually assigned anywhere that day
+            // cannot be allocated to another process.
+            const availableEmployees = eligibleEmployees.filter(
+                employee =>
+                    !occupiedEmployeeIds.has(employee.employeeId) &&
+                    !fixedIds.has(employee.employeeId)
+            );
+
+            const remainingRequired = Math.max(
+                0,
+                requirement.minimumStaff - assignedEmployees.length
             );
 
             return {
@@ -17,14 +63,13 @@ export const prepareScheduling = async (requirements, date) => {
                 process: requirement.process,
                 minimumStaff: requirement.minimumStaff,
                 eligibleEmployees,
-                assignedEmployees: [],
+                availableEmployees,
+                assignedEmployees,
                 flexibility:
-                    eligibleEmployees.length - requirement.minimumStaff,
+                    availableEmployees.length - remainingRequired
             };
         })
     );
-
-    return schedulingData;
 };
 // PHASE 2: Generate employee combinations
 const getCombinations = (employees, count) => {
@@ -51,35 +96,57 @@ const getCombinations = (employees, count) => {
 };
 // PHASE 3: Find the best allocation
 export const findBestAllocation = (schedulingData) => {
-
     let bestAllocation = [];
     let bestFulfilled = -1;
     let bestAssigned = -1;
 
-    // Prioritize processes with the lowest flexibility
     const processes = [...schedulingData].sort(
         (a, b) => a.flexibility - b.flexibility
     );
 
-    const search = (index, assignedEmployees, allocation) => {
+    // Reserve all manually assigned employees before searching.
+    const initiallyAssigned = new Set();
 
-        // Branch-and-bound: prune if this branch cannot
-        // match the best number of fulfilled processes.
+    processes.forEach(process => {
+        process.assignedEmployees.forEach(employee => {
+            initiallyAssigned.add(employee.employeeId);
+        });
+    });
+
+    const getCombinations = (employees, count) => {
+        const result = [];
+
+        const generate = (start, current) => {
+            if (current.length === count) {
+                result.push([...current]);
+                return;
+            }
+
+            for (let i = start; i < employees.length; i++) {
+                current.push(employees[i]);
+                generate(i + 1, current);
+                current.pop();
+            }
+        };
+
+        generate(0, []);
+        return result;
+    };
+
+    const search = (index, assignedEmployees, allocation) => {
         const fulfilledSoFar = allocation.filter(
-            (item) =>
+            item =>
                 item.assignedEmployees.length >= item.minimumStaff
         ).length;
 
         const maximumPossibleFulfilled =
-            fulfilledSoFar + (processes.length - index);
+            fulfilledSoFar + processes.length - index;
 
         if (maximumPossibleFulfilled < bestFulfilled) {
             return;
         }
 
-        // All processes have been considered
         if (index === processes.length) {
-
             const fulfilled = fulfilledSoFar;
 
             const assigned = allocation.reduce(
@@ -98,7 +165,7 @@ export const findBestAllocation = (schedulingData) => {
                 bestFulfilled = fulfilled;
                 bestAssigned = assigned;
 
-                bestAllocation = allocation.map((item) => ({
+                bestAllocation = allocation.map(item => ({
                     ...item,
                     assignedEmployees: [...item.assignedEmployees]
                 }));
@@ -109,32 +176,34 @@ export const findBestAllocation = (schedulingData) => {
 
         const currentProcess = processes[index];
 
-        // Exclude employees already allocated elsewhere
+        const fixedEmployees = currentProcess.assignedEmployees;
+
+        const remainingRequired = Math.max(
+            0,
+            currentProcess.minimumStaff - fixedEmployees.length
+        );
+
         const availableEmployees =
-            currentProcess.eligibleEmployees.filter(
-                (employee) =>
+            currentProcess.availableEmployees.filter(
+                employee =>
                     !assignedEmployees.has(employee.employeeId)
             );
 
-        // Generate all possible assignment sizes,
-        // including partial staffing and zero employees
         const maxEmployees = Math.min(
-            currentProcess.minimumStaff,
+            remainingRequired,
             availableEmployees.length
         );
 
         for (let count = 0; count <= maxEmployees; count++) {
-
             const combinations = getCombinations(
                 availableEmployees,
                 count
             );
 
             for (const combination of combinations) {
-
                 const nextAssigned = new Set(assignedEmployees);
 
-                combination.forEach((employee) => {
+                combination.forEach(employee => {
                     nextAssigned.add(employee.employeeId);
                 });
 
@@ -145,7 +214,10 @@ export const findBestAllocation = (schedulingData) => {
                         ...allocation,
                         {
                             ...currentProcess,
-                            assignedEmployees: combination
+                            assignedEmployees: [
+                                ...fixedEmployees,
+                                ...combination
+                            ]
                         }
                     ]
                 );
@@ -153,18 +225,17 @@ export const findBestAllocation = (schedulingData) => {
         }
     };
 
-    search(0, new Set(), []);
+    search(0, initiallyAssigned, []);
 
-    // Restore original process order for the response
     const allocationById = new Map(
-        bestAllocation.map((item) => [
+        bestAllocation.map(item => [
             item.brandProcessId,
             item
         ])
     );
 
     return schedulingData.map(
-        (process) => allocationById.get(process.brandProcessId)
+        process => allocationById.get(process.brandProcessId)
     );
 };
 // PHASE 4: Controller
@@ -230,12 +301,45 @@ export const allocateEmp = async (req, res) => {
 };
 export const allocateMonthlyRoster = async (req, res) => {
     try {
-        const { year, month } = req.body;
+        const year = Number(req.body.year);
+        const month = Number(req.body.month);
 
+        if (
+            !Number.isInteger(year) ||
+            year < 2020 ||
+            year > 2100 ||
+            !Number.isInteger(month) ||
+            month < 1 ||
+            month > 12
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid year and month are required."
+            });
+        }
+        const [monthRecord] = await db
+            .select()
+            .from(monthlyRosters)
+            .where(
+                and(
+                    eq(monthlyRosters.year, year),
+                    eq(monthlyRosters.month, month)
+                )
+            )
+            .limit(1);
+
+        if (monthRecord?.status === "published") {
+            return res.status(423).json({
+                success: false,
+                message: "This month's roster is published. Unpublish it before regenerating."
+            });
+        }
         const result = await generateMonthlyRoster(year, month);
 
         const saved = await saveMonthlyRoster(
-            result.monthlyRoster
+            result.monthlyRoster,
+            year,
+            month
         );
 
         return res.status(200).json({
@@ -246,10 +350,24 @@ export const allocateMonthlyRoster = async (req, res) => {
 
     } catch (error) {
         console.error("Monthly roster error:", error);
+        if (error.code === "ROSTER_MONTH_PUBLISHED") {
+            return res.status(423).json({
+                success: false,
+                message: error.message
+            });
+        }
+        if (error.code === "23505") {
+            return res.status(409).json({
+                success: false,
+                message:
+                    "Generation conflicts with a preserved manual assignment. " +
+                    "The scheduler must account for existing manual assignments."
+            });
+        }
 
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: error.message || "Failed to generate monthly roster."
         });
     }
 };
