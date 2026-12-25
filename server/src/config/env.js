@@ -1,7 +1,14 @@
 import dotenv from "dotenv";
 dotenv.config();
-import {z} from "zod";
-const portSchema=z.coerce.number().min(1).max(65535).default(3000)
-export const PORT=portSchema.parse(process.env.PORT);
-const dataBaseSchema=z.coerce.string()
-export const DATABASE_URL=dataBaseSchema.parse(process.env.DATABASE_URL);
+
+import { z } from "zod";
+
+const portSchema = z.coerce.number().min(1).max(65535).default(3000);
+
+export const PORT = portSchema.parse(process.env.PORT);
+
+const dataBaseSchema = z.string().min(1, "DATABASE_URL is required");
+
+export const DATABASE_URL = dataBaseSchema.parse(
+    process.env.DATABASE_URL
+);

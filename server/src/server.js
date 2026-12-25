@@ -7,7 +7,10 @@ import indexRoutes from "./routes/indexRoutes.js";
 const server=express();
 server.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: [
+      "http://localhost:5173",
+      "https://smart-roaster-five.vercel.app"
+    ],
     credentials: true,
   })
 );

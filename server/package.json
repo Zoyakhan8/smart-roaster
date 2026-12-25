@@ -17,10 +17,10 @@
     "tsx": "^4.23.16"
   },
   "scripts": {
-    "seed": "tsx src/scripts/seed.js",
-    "generate": "drizzle-kit generate",
-    "migrate": "drizzle-kit migrate",
-    "dev": "bun --env-file=.env --watch ./src/server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
-  }
+  "start": "node src/server.js",
+  "dev": "bun --env-file=.env --watch ./src/server.js",
+  "seed": "tsx src/scripts/seed.js",
+  "generate": "drizzle-kit generate",
+  "migrate": "drizzle-kit migrate"
+}
 }
