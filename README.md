@@ -232,8 +232,6 @@ The project uses a React frontend and an Express backend. Exact local scripts an
 
 5. Start the backend and frontend using the scripts defined in their respective `package.json` files.
 
-> Add the exact environment variable names, migration command, and start commands from the current project configuration before submitting this README. They should not be guessed.
-
 ## Suggested End-to-End Demonstration
 
 1. Create a brand.
